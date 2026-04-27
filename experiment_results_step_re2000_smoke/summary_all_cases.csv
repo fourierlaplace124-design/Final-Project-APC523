@@ -1,0 +1,2 @@
+C_d,C_l,case_name,converged,diverged,dt,dx,dy,final_residual,final_steps,final_time,max_p,max_u,max_v,min_p,nu,nx,ny,reynolds,spatial_scheme
+0.006696399880000603,0.0,Re2000_N40x16,False,False,0.0625,0.2564102564102564,0.26666666666666666,0.013267938318530405,4,0.25,0.0,1.2482003661109324,0.26032527560226565,-1.8042123244689092,0.0005,40,16,2000,upwind

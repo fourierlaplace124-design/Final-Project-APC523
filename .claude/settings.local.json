@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n \"\\\\\\\\\\\\\\\\section\" final_report.tex)",
+      "Bash(rm -f final_report.aux final_report.bbl final_report.blg final_report.out final_report.log)",
+      "Bash(pdflatex -interaction=nonstopmode final_report.tex)",
+      "Bash(pdflatex -jobname=final_report_test -interaction=nonstopmode final_report.tex)",
+      "Bash(pdflatex -interaction=nonstopmode final_report_academic.tex)",
+      "Bash(bibtex final_report_academic)",
+      "Bash(grep -o '\\\\\\\\cite{[^}]*}' final_report_academic.tex)",
+      "Bash(grep -o '{[^,]*')"
+    ]
+  }
+}

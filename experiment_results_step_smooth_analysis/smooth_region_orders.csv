@@ -1,0 +1,11 @@
+metric,coarse_grid,fine_grid,order
+smooth_velocity_rel_diff,80x32,120x48,0.7435367100086641
+smooth_velocity_rel_diff,120x48,160x64,1.3462949553828616
+smooth_velocity_rel_diff,160x64,200x80,1.9172051811525204
+smooth_velocity_rel_diff,200x80,240x96,2.8817449550794363
+smooth_velocity_rel_diff,240x96,280x112,5.225230485575763
+smooth_pressure_rel_diff,80x32,120x48,0.7358781877946059
+smooth_pressure_rel_diff,120x48,160x64,1.3144155749538011
+smooth_pressure_rel_diff,160x64,200x80,1.8927936620915862
+smooth_pressure_rel_diff,200x80,240x96,2.8702750271822723
+smooth_pressure_rel_diff,240x96,280x112,5.180049292176971

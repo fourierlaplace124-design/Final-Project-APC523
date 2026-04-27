@@ -1,0 +1,440 @@
+\documentclass[review]{elsarticle}
+
+\usepackage{lineno,hyperref}
+\modulolinenumbers[5]
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\journal{Journal of Computational Physics}
+
+\bibliographystyle{elsarticle-num}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Accuracy and Error Localization in a Finite Difference Solver for Backward-Facing Step Flow}
+
+\author[apc]{Zhixuan Zhao}
+\ead{zz0487@princeton.edu}
+
+\address[apc]{Department of Mechanical and Aerospace Engineering, Princeton University, Princeton, NJ 08544, USA}
+
+\begin{abstract}
+This study investigates the spatial distribution and Reynolds-number dependence of discretization error in finite difference simulations of two-dimensional incompressible flow over a backward-facing step. The solver is verified using the Method of Manufactured Solutions, confirming second-order spatial accuracy on smooth fields. Application to the backward-facing step benchmark at Re = 20 reveals global convergence rates of 1.31--1.64 for integral quantities, significantly lower than the nominal second-order rate. Smooth-region analysis, excluding near-wall and corner neighborhoods, recovers a convergence rate of 1.83, demonstrating that error degradation originates from geometric singularities rather than algorithmic deficiencies. Regional error decomposition across Reynolds numbers 8--200 reveals a critical transition: at low Reynolds numbers, the corner exhibits lower per-node error density than the smooth interior, but as the separated shear layer sharpens, the corner becomes a high-density error region with peak localization at Re = 100--200. These findings indicate that uniform grid refinement is insufficient for efficient error reduction in separated flows with geometric singularities, and motivate Reynolds-number-aware adaptive refinement strategies that concentrate resolution near geometric features only when flow conditions warrant such treatment.
+\end{abstract}
+
+\begin{keyword}
+Finite difference method \sep Backward-facing step \sep Grid convergence \sep Error localization
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+\section{Introduction}
+
+Flow over a backward-facing step is a standard benchmark for separated internal flows. A sudden expansion causes separation at the step edge, a downstream recirculation region, and eventual reattachment. Although the geometry is simple, it combines pressure-velocity coupling, wall-bounded separation, and a sharp re-entrant corner, making it useful for both global validation and local error diagnosis \cite{Armaly1983}.
+
+This work focuses on the low-Reynolds-number case Re = 20. In this steady laminar regime, discrepancies between a finite difference solution and a reference solver can be interpreted mainly as discretization and boundary-representation errors. The central question is whether the dominant error is distributed through the domain or concentrated near the step corner, where the solution loses smoothness and separation begins.
+
+The Re = 2000 case is included only as a stress test of the same solver. At this Reynolds number the separated shear layer is unsteady and affected by transition and turbulence, so a two-dimensional finite difference calculation with simple differencing is not treated as a high-fidelity accuracy benchmark. The study therefore proceeds by verifying the smooth-field accuracy of the finite difference operators with MMS, validating the Re = 20 flow against a reference solution, and then using grid refinement to examine where the remaining error is localized.
+
+\section{Literature Review}
+
+\subsection{Backward-Facing Step Flows}
+
+The backward-facing step has been extensively studied as a benchmark for separated internal flow. Armaly et al. \cite{Armaly1983} measured reattachment lengths over a wide Reynolds-number range and showed the transition from steady laminar behavior to increasingly three-dimensional and turbulent flow. Gartling \cite{Gartling1990} later provided numerical benchmarks for low-Reynolds-number two-dimensional flow, making the laminar regime useful for solver validation. At higher Reynolds numbers, studies such as Kaiktsis et al. \cite{Kaiktsis1996} and Le et al. \cite{Le1997} show that unsteadiness, transition, and turbulent scales become important. This distinction motivates the present emphasis on Re = 20 as the primary accuracy case and Re = 2000 as a qualitative stress test.
+
+\subsection{Discretization Error and Projection Methods}
+
+Grid refinement is the standard way to separate numerical error from physical flow features. For backward-facing-step flow, however, the re-entrant corner can locally reduce smoothness and degrade the nominal convergence rate. This is why the present analysis considers not only global grid convergence, but also the spatial localization of the error near the step corner.
+
+The loss of regularity at re-entrant corners is well understood in the theory of elliptic boundary value problems. Grisvard \cite{Grisvard1985} provides a comprehensive treatment of elliptic equations in domains with corners, showing that solutions exhibit singular behavior characterized by non-integer powers of the distance from the corner. For a Laplace or Poisson equation in a domain with a re-entrant corner of interior angle $\omega>\pi$, the solution admits an asymptotic expansion of the form
+\begin{equation}
+    u(r,\theta) = u_{\mathrm{reg}}(r,\theta) + \sum_{k} A_k r^{\lambda_k} \phi_k(\theta) + \text{higher order terms},
+\end{equation}
+where $(r,\theta)$ are polar coordinates centered at the corner, $u_{\mathrm{reg}}$ is the regular part, and the exponents $\lambda_k = k\pi/\omega$ determine the strength of the singularity. For the backward-facing step with $\omega=3\pi/2$, the leading singularity exponent is $\lambda_1=2/3$, implying that the gradient $\nabla u \sim r^{-1/3}$ is unbounded at the corner. This singular behavior limits the global convergence rate of finite difference and finite element methods on uniform grids, even when the discrete operators are formally second-order accurate in smooth regions. The pressure Poisson equation in the projection method inherits this corner singularity, and the resulting pressure gradient feeds back into the velocity field through the correction step. Consequently, the observed convergence rates for the Navier-Stokes solution are expected to be lower than the nominal second-order rate unless adaptive mesh refinement or special corner treatments are employed.
+
+The numerical method follows the classical finite difference and projection framework for incompressible flow. Chorin's fractional-step method \cite{Chorin1968} decouples momentum advancement from the incompressibility constraint by solving a pressure Poisson equation. Central differences provide second-order accuracy on smooth fields, while first-order upwind differencing adds numerical dissipation that is useful for convection-dominated cases \cite{Ferziger2002}. In this study, central differencing is used for Re = 20, whereas upwinding is used only for the Re = 2000 stress test.
+
+\subsection{Code Verification}
+
+The Method of Manufactured Solutions (MMS) verifies whether the implemented discrete operators recover their formal order of accuracy on a known smooth solution \cite{Roache2002}. For the incompressible Navier-Stokes equations, a manufactured solution $(\mathbf{u}_m,p_m)$ must satisfy $\nabla\cdot\mathbf{u}_m=0$. Substitution into the momentum equation defines the forcing term
+\begin{equation}
+\mathbf{f} = \frac{\partial \mathbf{u}_m}{\partial t} + (\mathbf{u}_m \cdot \nabla)\mathbf{u}_m + \nabla p_m - \nu \nabla^2 \mathbf{u}_m
+\end{equation}
+and the numerical solution should recover the manufactured field to within discretization error. Convergence rates are measured with the $L_2$ velocity error
+\begin{equation}
+\|\mathbf{e}\|_2 = \sqrt{\frac{1}{N}\sum_{i=1}^N |\mathbf{u}_i - \mathbf{u}_{m,i}|^2}
+\end{equation}
+on a sequence of refined grids. This verification step is performed before interpreting the backward-facing-step simulations, where geometry and boundary effects introduce additional error sources.
+
+\section{Numerical Method and Verification}
+
+\subsection{Problem Formulation}
+
+The backward-facing step channel features a sudden expansion where flow separates at the step corner and reattaches downstream. The step height $h$ is used as the characteristic length scale and the inlet bulk velocity $U$ as the characteristic velocity scale. The Reynolds number is
+\begin{equation}
+    Re = \frac{U h}{\nu},
+\end{equation}
+where $\nu$ is the kinematic viscosity. The primary validation case is Re = 20 (steady laminar flow); Re = 2000 serves as a stress test. The geometry is discretized on a structured Cartesian grid with the step corner represented at grid resolution. Since separation begins at this corner, this geometric feature is treated as a likely source of localized error.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/backward_facing_step_model.png}
+    \caption{Schematic of the two-dimensional backward-facing step configuration. The inlet flow enters from the left, expands over the step corner, and develops a recirculation region downstream.}
+    \label{fig:bfs_model}
+\end{figure}
+
+\subsection{Projection Method and Discretization}
+
+The incompressible Navier--Stokes equations in nondimensional form are
+\begin{align}
+    \frac{\partial \mathbf{u}}{\partial t}
+    + (\mathbf{u}\cdot\nabla)\mathbf{u}
+    &= -\nabla p + \frac{1}{Re}\nabla^2 \mathbf{u}, \label{eq:momentum_nondim}\\
+    \nabla \cdot \mathbf{u} &= 0. \label{eq:continuity_nondim}
+\end{align}
+The solver uses Chorin's projection method. The momentum predictor advances velocity without pressure:
+\begin{equation}
+    \mathbf{u}^{\ast}
+    =
+    \mathbf{u}^{n}
+    +
+    \Delta t
+    \left[
+    -(\mathbf{u}^{n}\cdot\nabla)\mathbf{u}^{n}
+    + \nu \nabla^2 \mathbf{u}^{n}
+    \right],
+    \label{eq:predictor}
+\end{equation}
+followed by the pressure Poisson equation
+\begin{equation}
+    \nabla^2 p^{n+1}
+    =
+    \frac{1}{\Delta t}\nabla\cdot\mathbf{u}^{\ast},
+    \label{eq:pressure_poisson}
+\end{equation}
+and velocity correction
+\begin{equation}
+    \mathbf{u}^{n+1}
+    =
+    \mathbf{u}^{\ast}
+    -
+    \Delta t \nabla p^{n+1}.
+    \label{eq:corrector}
+\end{equation}
+Taking the divergence of Eq.~\eqref{eq:corrector} and substituting Eq.~\eqref{eq:pressure_poisson} gives the discrete incompressibility constraint.
+
+Spatial derivatives use second-order centered differences:
+\begin{equation}
+    \left.\frac{\partial \phi}{\partial x}\right|_{i,j}
+    \approx
+    \frac{\phi_{i+1,j}-\phi_{i-1,j}}{2\Delta x},
+    \label{eq:central_first_fd}
+\end{equation}
+with truncation error $O(\Delta x^2)$ on smooth fields. Diffusion is discretized by the standard five-point Laplacian:
+\begin{equation}
+    \nabla^2\phi_{i,j}
+    \approx
+    \frac{\phi_{i+1,j}-2\phi_{i,j}+\phi_{i-1,j}}{\Delta x^2}
+    +
+    \frac{\phi_{i,j+1}-2\phi_{i,j}+\phi_{i,j-1}}{\Delta y^2}.
+    \label{eq:laplacian_fd}
+\end{equation}
+First-order upwinding is available for convection-dominated cases. Boundary conditions: inlet prescribes $u=U$, $v=0$; walls use no-slip; outlet uses zero normal gradient.
+
+\subsection{Method of Manufactured Solutions Verification}
+
+The solver is verified on a smooth divergence-free manufactured solution $(\mathbf{u}_m,p_m)$ with forcing term
+\begin{equation}
+    \mathbf{f}
+    =
+    \frac{\partial \mathbf{u}_m}{\partial t}
+    +(\mathbf{u}_m\cdot\nabla)\mathbf{u}_m
+    +\nabla p_m
+    -\nu\nabla^2\mathbf{u}_m .
+    \label{eq:mms_forcing}
+\end{equation}
+The implemented finite difference operators are evaluated on this manufactured field. The error is measured by
+\begin{equation}
+    \|\mathbf{e}\|_2
+    =
+    \sqrt{\frac{1}{N}\sum_{i=1}^{N}
+    |\mathbf{u}_i-\mathbf{u}_{m,i}|^2}.
+    \label{eq:mms_error}
+\end{equation}
+For a formally second-order spatial discretization, the expected behavior on smooth fields is $\|\mathbf{e}\|_2 \sim C h^2$. The MMS verification was completed on five uniformly refined grids from $16\times16$ to $64\times64$. Table~\ref{tab:mms_convergence} shows convergence rates between 2.016 and 2.043, confirming second-order spatial accuracy. The divergence error remains at approximately $10^{-15}$, indicating that the manufactured velocity field is discretely divergence-free to round-off precision.
+
+\begin{table}[H]
+    \centering
+    \caption{MMS spatial convergence of the finite difference momentum operators.}
+    \label{tab:mms_convergence}
+    \footnotesize
+    \begin{tabular}{ccccc}
+        \toprule
+        Grid & $h$ & $L_2$ mom. residual & Rate & $L_2$ div. \\
+        \midrule
+        $16\times16$ & $6.667\times10^{-2}$ & $7.362\times10^{-2}$ & --    & $1.356\times10^{-15}$ \\
+        $24\times24$ & $4.348\times10^{-2}$ & $3.075\times10^{-2}$ & 2.043 & $1.954\times10^{-15}$ \\
+        $32\times32$ & $3.226\times10^{-2}$ & $1.677\times10^{-2}$ & 2.031 & $3.378\times10^{-15}$ \\
+        $48\times48$ & $2.128\times10^{-2}$ & $7.226\times10^{-3}$ & 2.023 & $3.161\times10^{-15}$ \\
+        $64\times64$ & $1.587\times10^{-2}$ & $4.003\times10^{-3}$ & 2.016 & $4.473\times10^{-15}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Grid Convergence Analysis}
+\label{sec:scheme_comparison_results}
+
+The Re = 20 case was computed on seven systematically refined grids. Each simulation advanced to $t_{\max}=80$ or until steady-state convergence. The finest grid solution ($320\times128$) serves as the numerical reference. Relative differences are defined as
+\begin{equation}
+    E_h(Q)=\frac{|Q_h-Q_{\mathrm{ref}}|}{|Q_{\mathrm{ref}}|},
+    \qquad
+    Q_{\mathrm{ref}}:=Q_{320\times128}.
+\end{equation}
+
+\begin{table}[H]
+    \centering
+    \caption{Re = 20 grid-refinement comparison using the $320\times128$ central-difference solution as numerical reference.}
+    \label{tab:re20_grid_errors}
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{0.96}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{cccccccc}
+        \toprule
+        Grid & $t_{\max}$ & Final physical time & Final residual & $C_d$ rel. diff. & max $u$ rel. diff. & max $v$ rel. diff. & max $p$ rel. diff. \\
+        \midrule
+        $80\times32$   & 80 & 24.719 & $3.399\times10^{-6}$ & 53.91\% & 11.31\% & 17.28\% & 69.66\% \\
+        $120\times48$  & 80 & 21.545 & $2.736\times10^{-6}$ & 41.66\% & 8.62\%  & 19.90\% & 57.85\% \\
+        $160\times64$  & 80 & 19.150 & $1.809\times10^{-6}$ & 30.11\% & 6.18\%  & 13.58\% & 45.60\% \\
+        $200\times80$  & 80 & 17.319 & $1.205\times10^{-6}$ & 20.51\% & 4.21\%  & 8.57\%  & 33.82\% \\
+        $240\times96$  & 80 & 15.629 & $9.855\times10^{-7}$ & 12.49\% & 2.57\%  & 4.97\%  & 22.35\% \\
+        $280\times112$ & 80 & 14.448 & $9.932\times10^{-7}$ & 5.75\%  & 1.18\%  & 2.29\%  & 11.10\% \\
+        $320\times128$ & 80 & 13.772 & $9.915\times10^{-7}$ & reference & reference & reference & reference \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+Under asymptotic grid convergence, $Q_h = Q + C_Q h^p + O(h^{p+1})$, where $Q$ denotes the continuum solution and $p$ is the formal order of accuracy. When the continuum solution is unavailable, substitution of a finite-grid reference yields the empirical model $E_h \approx C h^p$. Least-squares regression on log-log plots (Figure~\ref{fig:re20_grid_error_trend}) yields observed rates:
+\begin{equation}
+    p_{C_d}\approx1.63,\qquad
+    p_{\max u}\approx1.64,\qquad
+    p_{\max v}\approx1.53,\qquad
+    p_{\max p}\approx1.31.
+\end{equation}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figures/re20_grid_error_trend.png}
+    \caption{Relative differences from the $320\times128$ reference solution as functions of grid spacing for Re = 20. The dashed line shows an ideal second-order trend for comparison.}
+    \label{fig:re20_grid_error_trend}
+\end{figure}
+
+The formal truncation error analysis of the discrete operators presented in Section~3.3 indicates that, for sufficiently smooth fields, the centered finite difference approximation to the first derivative satisfies
+\begin{equation}
+    D_x^0\phi
+    =
+    \phi_x
+    +
+    \frac{\Delta x^2}{6}\phi_{xxx}
+    +
+    \mathcal{O}(\Delta x^4),
+\end{equation}
+while the five-point Laplacian operator in Eq.~\eqref{eq:laplacian_fd} exhibits the leading truncation error
+\begin{equation}
+    \nabla_h^2\phi
+    =
+    \nabla^2\phi
+    +
+    \frac{\Delta x^2}{12}\phi_{xxxx}
+    +
+    \frac{\Delta y^2}{12}\phi_{yyyy}
+    +
+    \mathcal{O}(\Delta x^4+\Delta y^4).
+\end{equation}
+To isolate smooth-region behavior, a subdomain $\Omega_s$ excludes near-wall and corner neighborhoods:
+\begin{equation}
+    \Omega_s
+    =
+    \left\{
+    (x,y)\in\Omega_f:
+    d\big((x,y),\partial\Omega_f\big)\ge 0.30,\
+    \|(x,y)-(4,2)\|\ge 0.75
+    \right\}.
+\end{equation}
+With a finite reference, the error model is $E_h^{(s)} \approx C_v |h^2-h_{\mathrm{ref}}^2|$. Regression yields $p_s \approx 1.83$ (Figure~\ref{fig:smooth_region_convergence}), approaching the formal second-order rate.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/smooth_region_convergence_focus.png}
+    \caption{Smooth-region velocity relative differences to the $320\times128$ reference for Re = 20. Dashed curve: finite-reference model $C_v|h^2-h_{\mathrm{ref}}^2|$.}
+    \label{fig:smooth_region_convergence}
+\end{figure}
+
+The drag coefficient $C_d = F_x/(\frac{1}{2}\rho U^2 L)$ exhibits greater boundary sensitivity than smooth-region norms due to its dependence on obstacle-adjacent pressure and near-wall gradients.
+
+\section{Step-Corner Error Analysis}
+
+\subsection{Motivation and Theoretical Background}
+
+The formal accuracy derived above assumes that the solution is sufficiently smooth. The backward-facing step violates this assumption at the re-entrant corner: the wall direction changes discontinuously, separation begins there, and the pressure projection is solved on a domain with a nonsmooth boundary. This is precisely the situation in which elliptic regularity theory predicts local singular behavior. In a corner domain, Kondratiev-type expansions contain non-integer powers of the distance from the corner, so derivatives that appear in the truncation error need not remain uniformly bounded. Consequently, even a second-order finite difference stencil can exhibit reduced apparent accuracy in the physical step-flow problem.
+
+For this reason, the step corner is treated not merely as a geometric detail but as a candidate source of localized discretization error. To compare it with the smooth interior, the corner neighborhood is defined as
+\begin{equation}
+    \Omega_c
+    =
+    \left\{
+    (x,y)\in\Omega_f:
+    \|(x,y)-(4,2)\| < 0.75
+    \right\},
+\end{equation}
+where $(4,2)$ is the step edge in the present nondimensional geometry. The near-wall region used for comparison is
+\begin{equation}
+    \Omega_b
+    =
+    \left\{
+    (x,y)\in\Omega_f:
+    d\big((x,y),\partial\Omega_f\big)<0.30,\
+    \|(x,y)-(4,2)\|\ge0.75
+    \right\},
+\end{equation}
+so that $\Omega_b$ excludes the circular corner neighborhood.
+
+\subsection{Regional Error Density Analysis}
+
+The velocity error density over region $\Omega_r$ is measured by the per-node RMS quantity
+\begin{equation}
+    D_u(\Omega_r)
+    =
+    \left[
+    \frac{1}{|\Omega_r|}
+    \sum_{(i,j)\in\Omega_r}
+    \left(
+    (u_{i,j}-u^{ref}_{i,j})^2
+    +(v_{i,j}-v^{ref}_{i,j})^2
+    \right)
+    \right]^{1/2}.
+    \label{eq:velocity_error_density}
+\end{equation}
+Regional comparison uses ratios $K_{u,c}=D_u(\Omega_c)/D_u(\Omega_s)$ and $K_{u,b}=D_u(\Omega_b)/D_u(\Omega_s)$. Values $K>1$ indicate higher per-node error than the smooth interior. Each Reynolds number is evaluated by comparing a $160\times64$ solution against a $240\times96$ numerical reference computed at the same Reynolds number.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.66\textwidth]{figures/reynolds_velocity_error_density_ratios.png}
+    \caption{Velocity RMS error-density ratios from Reynolds-number sweep. Corner and near-wall regions normalized by smooth-region density. Dashed line: parity with smooth interior.}
+    \label{fig:reynolds_velocity_error_density_ratios}
+\end{figure}
+
+Figure~\ref{fig:reynolds_velocity_error_density_ratios} shows that for $Re=8$--$40$, corner velocity density remains below the smooth interior ($K_{u,c}<1$). Around $Re=80$, the corner curve rises above baseline, with strongest localization at $Re=100$--$200$ where $K_{u,c}$ ranges from 1.30 to 1.49. Thus the corner is not merely a small geometric feature: once the separated shear layer sharpens, the corner neighborhood becomes a high-density velocity-error region comparable to the near-wall region.
+
+\subsection{Quantitative Error Budget for Re = 20}
+
+For the primary Re = 20 validation case, the corner neighborhood contains 4.2--4.5\% of fluid nodes and contributes 3.0--3.4\% of velocity squared error and 3.7--4.0\% of pressure squared error (Table~\ref{tab:corner_error}). The corner is visible in the error budget but not dominant. At this low Reynolds number, the corner is a regularity defect but not yet the largest velocity-error-density region. The reduced global convergence rates are better interpreted as the combined effect of corner singularity, wall treatment, pressure sensitivity, and integral quantities such as drag.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Step-corner contribution to Re = 20 grid-refinement error. Corner region occupies 4.2--4.5\% of fluid nodes.}
+    \label{tab:corner_error}
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \renewcommand{\arraystretch}{0.96}
+    \begin{tabular}{ccccccccc}
+        \toprule
+        Grid & $h$ & $|\Omega_c|/|\Omega_h|$ & $E_{\Omega,u}$ & $E_{c,u}$ & $R_{c,u}$ & $E_{\Omega,p}$ & $E_{c,p}$ & $R_{c,p}$ \\
+        \midrule
+        $80\times32$   & 0.1266 & 4.48\% & 0.203 & 0.172 & 3.44\% & 0.434 & 0.306 & 3.95\% \\
+        $120\times48$  & 0.0840 & 4.32\% & 0.149 & 0.124 & 3.20\% & 0.325 & 0.223 & 3.80\% \\
+        $160\times64$  & 0.0629 & 4.26\% & 0.101 & 0.083 & 3.11\% & 0.222 & 0.144 & 3.75\% \\
+        $200\times80$  & 0.0503 & 4.25\% & 0.065 & 0.054 & 3.07\% & 0.146 & 0.091 & 3.75\% \\
+        $240\times96$  & 0.0418 & 4.24\% & 0.038 & 0.031 & 3.05\% & 0.087 & 0.053 & 3.72\% \\
+        $280\times112$ & 0.0358 & 4.22\% & 0.017 & 0.014 & 2.98\% & 0.039 & 0.024 & 3.68\% \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Local Rational Enrichment Demonstration}
+
+The regional diagnostics above indicate where the velocity error is concentrated, but they do not by themselves suggest how the corner component could be reduced. A useful model is provided by the lightning Stokes solver of Brubeck and Trefethen \cite{BrubeckTrefethen2022}, where corner singularities are resolved by rational functions whose poles cluster exponentially near singular boundary points. We do not replace the Navier--Stokes solver by such a method here. Instead, we use the idea as a local post-processing demonstration: if the corner error contains a singular component, then a rational basis concentrated near the step corner should represent it more efficiently than a purely smooth correction.
+
+Let
+\begin{equation}
+    \mathbf{e}_u(x,y)
+    =
+    \begin{bmatrix}
+    u_h-u^{ref} \\
+    v_h-v^{ref}
+    \end{bmatrix}
+\end{equation}
+denote the velocity error on the $160\times64$ grid relative to the interpolated $240\times96$ reference. In a circular patch around $z_c=4+2i$, the error is fitted by
+\begin{equation}
+    \mathbf{e}_u(z)
+    \approx
+    \sum_{\ell} \mathbf{a}_{\ell} q_{\ell}(x,y)
+    +
+    \sum_{k=1}^{N_p}
+    \left[
+    \mathbf{b}_{k}\operatorname{Re}\frac{1}{z-\beta_k}
+    +
+    \mathbf{c}_{k}\operatorname{Im}\frac{1}{z-\beta_k}
+    \right],
+    \label{eq:rational_corner_fit}
+\end{equation}
+where $q_{\ell}$ are low-order polynomial terms and the poles $\beta_k$ are placed in the solid region behind the step corner with exponentially increasing distance from $z_c$. The coefficients are obtained by least squares on two thirds of the patch points and evaluated on the remaining held-out points. The reported reduction is
+\begin{equation}
+    1-\frac{\|\mathbf{e}_u-\mathbf{e}^{fit}_u\|_{RMS,test}}
+            {\|\mathbf{e}_u\|_{RMS,test}}.
+\end{equation}
+
+\begin{table}[H]
+    \centering
+    \caption{Local rational-enrichment demonstration for corner velocity error. The correction is evaluated on held-out patch points, so the reduction is not a training residual.}
+    \label{tab:rational_enrichment}
+    \small
+    \begin{tabular}{cccc}
+        \toprule
+        $Re$ & Patch points & Raw test RMS & Rational-enriched test RMS \\
+        \midrule
+        20  & 537 & $4.33\times10^{-2}$ & $5.66\times10^{-3}$ \quad (86.9\% reduction) \\
+        100 & 537 & $1.79\times10^{-2}$ & $4.89\times10^{-3}$ \quad (72.7\% reduction) \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/corner_rational_enrichment_Re100.png}
+    \caption{Local velocity-error magnitude near the step corner for $Re=100$: raw coarse-grid error relative to the refined reference, and the residual after rational enrichment. Darker colors indicate smaller error.}
+    \label{fig:corner_rational_enrichment}
+\end{figure}
+
+Table~\ref{tab:rational_enrichment} and Figure~\ref{fig:corner_rational_enrichment} show that the enriched local basis removes a substantial part of the held-out velocity error near the corner. This result should be interpreted as a proof of concept rather than a new production solver: the enrichment introduces additional local degrees of freedom and was applied only after the main computation. Nevertheless, it supports the mathematical interpretation of the corner error as a low-regularity component and suggests that future improvements should focus on local corner enrichment or corner-graded refinement rather than uniform global refinement alone.
+
+\section{Conclusions}
+
+This study demonstrates that discretization error in finite difference simulations of backward-facing step flow is not uniformly distributed but exhibits significant spatial localization near geometric singularities. While the Method of Manufactured Solutions confirms nominal second-order accuracy on smooth fields, the physical benchmark reveals reduced global convergence rates (1.31--1.64) attributable to the re-entrant corner. Smooth-region analysis recovers a convergence rate of 1.83, approaching the theoretical limit and confirming that the degradation originates from localized geometric features rather than algorithmic deficiencies.
+
+The principal contribution of this work lies in quantifying the Reynolds-number dependence of corner error localization. At low Reynolds numbers ($Re \leq 40$), the corner neighborhood exhibits lower per-node error density than the smooth interior. However, as the separated shear layer sharpens ($Re \geq 80$), the corner becomes a high-density error region, with peak localization occurring at $Re = 100$--$200$. This transition suggests that adaptive refinement strategies should be Reynolds-number aware, concentrating resolution near the step edge only when flow conditions warrant such treatment.
+
+From a practical standpoint, these findings indicate that uniform grid refinement alone is insufficient for efficient error reduction in separated flows with geometric singularities. The observed error structure motivates corner-graded meshes or local enrichment methods that explicitly account for the singular behavior predicted by elliptic regularity theory. Future work should extend this analysis to three-dimensional geometries, turbulent regimes, and alternative discretization schemes to establish whether similar localization patterns persist across broader flow conditions and numerical methods.
+
+\section{Limitations and Future Work}
+The limitations of this study include restriction to two-dimensional laminar flow and reliance on a single numerical method. Extension to turbulent flows would require additional consideration of subgrid-scale modeling errors, while three-dimensional simulations would introduce spanwise corner effects not captured in the present analysis. Nevertheless, the methodology developed here—combining MMS verification, regional error decomposition, and Reynolds-number sweeps—provides a systematic framework for error localization studies in computational fluid dynamics.
+
+\appendix
+\section{Implementation Note}
+
+The numerical experiments, grid-refinement studies, regional error-density analysis, and local rational-enrichment demonstration were implemented with Python scripts. Python was also used for most post-processing and figure generation, including the velocity-error maps and Reynolds-number error-density plots. MATLAB was additionally used for selected numerical checks and visualization workflows during development. All figures in the report were generated from these Python and MATLAB computational workflows.
+
+\bibliography{references}
+
+\end{document}

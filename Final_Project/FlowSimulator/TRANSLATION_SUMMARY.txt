@@ -1,0 +1,37 @@
+Translation Summary
+===================
+
+All Chinese comments and strings in the codebase have been translated to English.
+
+Files Updated:
+--------------
+1. main.py - GUI main program
+   - All class docstrings translated
+   - All method comments translated
+   - All button labels and UI text translated
+   - All message box text translated
+
+2. mesh_generator.py - Mesh generation module
+   - Module docstring translated
+   - All function and method comments translated
+   - All print statements translated
+
+3. solver.py - Navier-Stokes solver
+   - Module docstring translated
+   - All method comments translated
+   - All inline comments translated
+   - All print statements translated
+
+4. visualizer.py - Visualization module
+   - Module docstring translated
+   - All method comments translated
+   - All plot labels and titles translated
+   - All print statements translated
+
+5. example.py - Example scripts
+   - All function docstrings translated
+   - All print statements translated
+   - All comments translated
+
+Status: Complete
+Date: 2026-04-14

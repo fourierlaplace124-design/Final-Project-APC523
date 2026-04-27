@@ -1,0 +1,43 @@
+\begin{thebibliography}{1}
+\expandafter\ifx\csname url\endcsname\relax
+  \def\url#1{\texttt{#1}}\fi
+\expandafter\ifx\csname urlprefix\endcsname\relax\def\urlprefix{URL }\fi
+\expandafter\ifx\csname href\endcsname\relax
+  \def\href#1#2{#2} \def\path#1{#1}\fi
+
+\bibitem{Armaly1983}
+B.~F. Armaly, F.~Durst, J.~C.~F. Pereira, B.~Sch{\"o}nung, Experimental and theoretical investigation of backward-facing step flow, Journal of Fluid Mechanics 127 (1983) 473--496.
+\newblock \href {https://doi.org/10.1017/S0022112083002839} {\path{doi:10.1017/S0022112083002839}}.
+
+\bibitem{Gartling1990}
+D.~K. Gartling, A test problem for outflow boundary conditions—flow over a backward-facing step, International Journal for Numerical Methods in Fluids 11~(7) (1990) 953--967.
+\newblock \href {https://doi.org/10.1002/fld.1650110704} {\path{doi:10.1002/fld.1650110704}}.
+
+\bibitem{Kaiktsis1996}
+L.~Kaiktsis, G.~E. Karniadakis, S.~A. Orszag, Unsteadiness and convective instabilities in two-dimensional flow over a backward-facing step, Journal of Fluid Mechanics 321 (1996) 157--187.
+\newblock \href {https://doi.org/10.1017/S0022112096007689} {\path{doi:10.1017/S0022112096007689}}.
+
+\bibitem{Le1997}
+H.~Le, P.~Moin, J.~Kim, Direct numerical simulation of turbulent flow over a backward-facing step, Journal of Fluid Mechanics 330 (1997) 349--374.
+\newblock \href {https://doi.org/10.1017/S0022112096003941} {\path{doi:10.1017/S0022112096003941}}.
+
+\bibitem{Grisvard1985}
+P.~Grisvard, Elliptic problems in nonsmooth domains, Vol.~24, Pitman Publishing, 1985.
+
+\bibitem{Chorin1968}
+A.~J. Chorin, Numerical solution of the navier-stokes equations, Mathematics of Computation 22~(104) (1968) 745--762.
+\newblock \href {https://doi.org/10.1090/S0025-5718-1968-0242392-2} {\path{doi:10.1090/S0025-5718-1968-0242392-2}}.
+
+\bibitem{Ferziger2002}
+J.~H. Ferziger, M.~Peri{\'c}, Computational methods for fluid dynamics, 3rd Edition, Springer Science \& Business Media, 2002.
+\newblock \href {https://doi.org/10.1007/978-3-642-56026-2} {\path{doi:10.1007/978-3-642-56026-2}}.
+
+\bibitem{Roache2002}
+P.~J. Roache, Code verification by the method of manufactured solutions, Journal of Fluids Engineering 124~(1) (2002) 4--10.
+\newblock \href {https://doi.org/10.1115/1.1436090} {\path{doi:10.1115/1.1436090}}.
+
+\bibitem{BrubeckTrefethen2022}
+P.~D. Brubeck, L.~N. Trefethen, Lightning stokes solver, SIAM Journal on Scientific Computing 44~(3) (2022) A1205--A1226.
+\newblock \href {https://doi.org/10.1137/21M1408579} {\path{doi:10.1137/21M1408579}}.
+
+\end{thebibliography}
